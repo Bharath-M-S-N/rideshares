@@ -1,0 +1,188 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * Core Philosophy: This ruleset enforces a user-centric security model for the Ride Share application.
+     * All user-specific data is strictly owned by and linked to the authenticated user. A user's primary profile
+     * is directly owned, while their associated driver profile is linked via an immutable ownership field. Rides
+     * are treated as collaborative documents, readable by all authenticated users but modifiable only by the
+     * designated driver or passengers.
+     *
+     * Data Structure:
+     * - /userProfiles/{userId}: Stores a user's public identity and role. The document ID must match the user's auth UID.
+     * - /driverProfiles/{driverProfileId}: Contains sensitive driver-specific details. It is not a subcollection, but is
+     *   explicitly linked back to a user profile via a `userProfileId` field.
+     * - /rides/{rideId}: A top-level collection for all rides, enabling discoverability. Access is controlled by `driverId`
+     *   and the `passengerIds` array within each document.
+     *
+     * Key Security Decisions:
+     * - User Privacy: Listing all users or drivers is disallowed to prevent data scraping. Users can only fetch specific
+     *   profiles they know the ID of.
+     * - Ownership: All write operations on user-related data (`userProfiles`, `driverProfiles`) are strictly limited to the
+     *   data owner.
+     * - Ride Collaboration: All authenticated users can list available rides to encourage participation. However, only the
+     *   driver who created the ride or passengers already on the ride can modify it. Deletion is restricted to the driver.
+     *
+     * Denormalization for Authorization:
+     * To ensure fast and secure authorization checks without expensive `get()` calls where possible, this ruleset relies on
+     * denormalized ownership fields:
+     * - `UserProfile` contains an `authId` that must match the document ID and the user's UID.
+     * - `DriverProfile` contains a `userProfileId` to link it back to its owner.
+     * - `Ride` contains a `driverId` and a `passengerIds` array, allowing rules to check for membership directly from the document.
+     */
+
+    // ----------------------------------------------------------------
+    // Helper Functions
+    // ----------------------------------------------------------------
+
+    /**
+     * Checks if a user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Checks if the currently authenticated user's UID matches the provided userId.
+     * This is the primary function for enforcing document ownership.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * Verifies that the document being operated on already exists.
+     * Crucial for secure update and delete operations.
+     */
+    function documentExists() {
+      return resource != null;
+    }
+
+    /**
+     * A composite check for update/delete operations, ensuring the user is the
+     * owner and the document actually exists.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && documentExists();
+    }
+
+    /**
+     * Ensures the authId field is immutable on update.
+     * Allows the update if authId is not in the request, or if it matches the existing value.
+     */
+    function isAuthIdImmutable() {
+      return !('authId' in request.resource.data) || request.resource.data.authId == resource.data.authId;
+    }
+
+    /**
+     * Ensures the userProfileId field is immutable on update.
+     */
+    function isUserProfileIdImmutable() {
+      return request.resource.data.userProfileId == resource.data.userProfileId;
+    }
+    
+    /**
+     * Checks if the current user is the driver of the ride.
+     */
+    function isDriver(ride) {
+      return request.auth.uid == ride.driverId;
+    }
+
+    /**
+     * A composite check for delete operations, ensuring the user is the
+     * driver and the ride document actually exists.
+     */
+    function isExistingDriver(ride) {
+      return isDriver(ride) && documentExists();
+    }
+
+    /**
+     * Checks if the current user is a participant (driver or passenger) in a ride.
+     * Used to grant update access to collaborative ride documents.
+     */
+    function isRideParticipant(ride) {
+      return request.auth.uid == ride.driverId || request.auth.uid in ride.passengerIds;
+    }
+
+    /**
+     * Ensures the driverId field on a ride is immutable.
+     */
+    function isDriverIdImmutable() {
+      return request.resource.data.driverId == resource.data.driverId;
+    }
+
+    /**
+     * Check if the user is joining or leaving a ride, not other modifications.
+     */
+    function isModifyingPassengers() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['passengerIds']);
+    }
+
+    /**
+     * Checks if the user is not the driver.
+     */
+    function isNotDriver() {
+      return request.auth.uid != resource.data.driverId;
+    }
+
+    // ----------------------------------------------------------------
+    // Collection Rules
+    // ----------------------------------------------------------------
+
+    /**
+     * @description Controls access to user profiles.
+     * @path /userProfiles/{userProfileId}
+     * @allow (get) Any authenticated user can view a specific user profile.
+     * @allow (create) A new user can create their own profile document.
+     * @deny (list) Listing all users in the system is prohibited.
+     * @deny (update) An authenticated user cannot update another user's profile.
+     * @principle Restricts access to a user's own data tree and enforces self-creation.
+     */
+    match /userProfiles/{userProfileId} {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create: if isOwner(userProfileId) && request.resource.data.authId == request.auth.uid;
+      allow update: if isExistingOwner(userProfileId) && isAuthIdImmutable();
+      allow delete: if isExistingOwner(userProfileId);
+    }
+
+    /**
+     * @description Controls access to driver-specific profiles, which contain more sensitive information.
+     * @path /driverProfiles/{driverProfileId}
+     * @allow (create) An authenticated user can create a driver profile linked to their user ID.
+     * @allow (get) A user can read their own driver profile.
+     * @deny (get) A user cannot read another user's driver profile.
+     * @deny (list) Listing all driver profiles is prohibited.
+     * @principle Enforces document ownership for all operations via a denormalized `userProfileId` field.
+     */
+    match /driverProfiles/{driverProfileId} {
+      allow get: if isOwner(resource.data.userProfileId);
+      allow list: if false;
+      allow create: if isSignedIn() && request.resource.data.userProfileId == request.auth.uid;
+      allow update: if isExistingOwner(resource.data.userProfileId) && isUserProfileIdImmutable();
+      allow delete: if isExistingOwner(resource.data.userProfileId);
+    }
+
+    /**
+     * @description Controls access to shared ride documents.
+     * @path /rides/{rideId}
+     * @allow (list) Any authenticated user can list all available rides to find one to join.
+     * @allow (create) An authenticated user can create a new ride, designating themselves as the driver.
+     * @allow (update) The driver or an existing passenger can update the ride details.
+     * @allow (update) A non-driver can book or leave a ride.
+     * @deny (delete) A passenger cannot cancel (delete) a ride; only the driver can.
+     * @deny (update) An unauthenticated user cannot modify a ride.
+     * @principle Implements a shared access model where reads are public but writes are restricted to participants.
+     */
+    match /rides/{rideId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.driverId == request.auth.uid;
+      allow update: if documentExists() && isSignedIn() && (
+        (isRideParticipant(resource.data) && isDriverIdImmutable()) || // Existing participants can update
+        (isNotDriver() && isModifyingPassengers()) // New passengers can join
+      );
+      allow delete: if isExistingDriver(resource.data);
+    }
+  }
+}

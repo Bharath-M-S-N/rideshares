@@ -1,0 +1,249 @@
+{
+  "entities": {
+    "UserProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserProfile",
+      "type": "object",
+      "description": "Represents a user of the Ride Share application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the UserProfile entity."
+        },
+        "authId": {
+          "type": "string",
+          "description": "The unique identifier for the user in the external authentication system (e.g., Firebase Auth UID).",
+          "format": "uuid"
+        },
+        "role": {
+          "type": "string",
+          "description": "The user's role (Driver or Passenger)."
+        },
+        "name": {
+          "type": "string",
+          "description": "The user's name."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "The user's phone number."
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address.",
+          "format": "email"
+        },
+        "city": {
+          "type": "string",
+          "description": "The user's city."
+        },
+        "area": {
+          "type": "string",
+          "description": "The user's area within the city."
+        },
+        "greenCredits": {
+          "type": "number",
+          "description": "The user's accumulated Credits.",
+          "format": "number"
+        },
+        "age": {
+          "type": "number",
+          "description": "The user's age."
+        },
+        "gender": {
+          "type": "string",
+          "description": "The user's gender.",
+          "enum": ["Male", "Female", "Other", "Prefer not to say"]
+        }
+      },
+      "required": [
+        "id",
+        "authId",
+        "role",
+        "name"
+      ]
+    },
+    "DriverProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "DriverProfile",
+      "type": "object",
+      "description": "Additional information for users with the Driver role.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the DriverProfile entity."
+        },
+        "userProfileId": {
+          "type": "string",
+          "description": "Reference to UserProfile. (Relationship: UserProfile 1:1 DriverProfile)"
+        },
+        "drivingLicenseNumber": {
+          "type": "string",
+          "description": "The driver's driving license number."
+        },
+        "drivingLicenseImageURL": {
+          "type": "string",
+          "description": "URL of the stored driving license image.",
+          "format": "uri"
+        },
+        "vehicleRegistrationCertificateNumber": {
+          "type": "string",
+          "description": "The driver's vehicle registration certificate number."
+        },
+        "vehicleRegistrationCertificateImageURL": {
+          "type": "string",
+          "description": "URL of the stored vehicle registration certificate image.",
+          "format": "uri"
+        },
+        "vehicleType": {
+          "type": "string",
+          "description": "The type of vehicle (Car / Taxi)."
+        },
+        "verificationStatus": {
+          "type": "string",
+          "description": "The driver's verification status (Pending, Verified, Rejected)."
+        }
+      },
+      "required": [
+        "id",
+        "userProfileId"
+      ]
+    },
+    "Ride": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Ride",
+      "type": "object",
+      "description": "Represents a ride in the Ride Share application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Ride entity."
+        },
+        "pickupLocation": {
+          "type": "string",
+          "description": "The pickup location for the ride."
+        },
+        "dropLocation": {
+          "type": "string",
+          "description": "The drop location for the ride."
+        },
+        "timeWindowStart": {
+          "type": "string",
+          "description": "The start of the time window for the ride.",
+          "format": "date-time"
+        },
+        "timeWindowEnd": {
+          "type": "string",
+          "description": "The end of the time window for the ride.",
+          "format": "date-time"
+        },
+        "driverId": {
+          "type": "string",
+          "description": "Reference to UserProfile (Driver). (Relationship: UserProfile 1:N Ride)"
+        },
+        "passengerIds": {
+          "type": "array",
+          "description": "References to UserProfiles (Passengers). (Relationship: UserProfile N:N Ride)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rideStatus": {
+          "type": "string",
+          "description": "The status of the ride (Pooling, Confirmed, In Progress, Completed)."
+        },
+        "totalFare": {
+          "type": "number",
+          "description": "The total fare for the ride."
+        },
+        "driverShare": {
+          "type": "number",
+          "description": "The driver's share of the total fare (28%)."
+        },
+        "passengerShare": {
+          "type": "number",
+          "description": "The total share for all passengers (68%)."
+        },
+        "platformFee": {
+          "type": "number",
+          "description": "The platform's share of the total fare (4%)."
+        },
+        "estimatedVehiclesReduced": {
+          "type": "number",
+          "description": "Estimated number of vehicles reduced due to the shared ride."
+        },
+        "fuelSaved": {
+          "type": "number",
+          "description": "Estimated amount of fuel saved due to the shared ride."
+        },
+        "securityCode": {
+          "type": "string",
+          "description": "A unique alphanumeric code for ride verification."
+        }
+      },
+      "required": [
+        "id",
+        "pickupLocation",
+        "dropLocation",
+        "timeWindowStart",
+        "timeWindowEnd"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/userProfiles/{userProfileId}",
+        "definition": {
+          "entityName": "UserProfile",
+          "schema": {
+            "$ref": "#/backend/entities/UserProfile"
+          },
+          "description": "Stores user profiles. Includes the 'role' field for authorization.",
+          "params": [
+            {
+              "name": "userProfileId",
+              "description": "The unique identifier for the user profile."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/driverProfiles/{driverProfileId}",
+        "definition": {
+          "entityName": "DriverProfile",
+          "schema": {
+            "$ref": "#/backend/entities/DriverProfile"
+          },
+          "description": "Stores additional information for drivers. Each document is linked to a UserProfile.",
+          "params": [
+            {
+              "name": "driverProfileId",
+              "description": "The unique identifier for the driver profile."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/rides/{rideId}",
+        "definition": {
+          "entityName": "Ride",
+          "schema": {
+            "$ref": "#/backend/entities/Ride"
+          },
+          "description": "Stores ride information, including pickup/drop locations, time window, driver, passengers, and status.",
+          "params": [
+            {
+              "name": "rideId",
+              "description": "The unique identifier for the ride."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure is designed to support Ride Share's core features, focusing on scalability, security, and maintainability. It adheres to the principles of Authorization Independence, Structural Segregation, and Access Modeling. User profiles and driver profiles are stored separately to accommodate different data requirements and access control. Ride data is organized to facilitate efficient querying and ride pooling.  Authorization independence is achieved by storing the user's role directly within the `userProfiles` document. This eliminates the need for security rules to fetch additional user data during authorization checks.  QAPs are supported by segregating data into collections with homogeneous security postures. Path-based ownership (`/users/{userId}/...`) secures private user data, while the rides collection allows

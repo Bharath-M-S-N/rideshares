@@ -1,0 +1,28 @@
+{
+  "placeholderImages": [
+    {
+      "id": "hero-image",
+      "description": "A modern car driving on a city street, representing the concept of ride-sharing and urban transportation.",
+      "imageUrl": "https://images.unsplash.com/photo-1579564118222-23b086b45d26?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxjYXIlMjBjaXR5fGVufDB8fHx8MTc2NzMzNzU5OXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "car city"
+    },
+    {
+      "id": "feature-shared-rides",
+      "description": "Icon-style image of multiple people in a car.",
+      "imageUrl": "https://images.unsplash.com/photo-1671654197396-e42aa1b1539a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw3fHxjYXIlMjBzaGFyaW5nfGVufDB8fHx8MTc2NzMzNzU5OHww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "car sharing"
+    },
+    {
+      "id": "feature-sustainability",
+      "description": "Icon-style image of a leaf combined with a car.",
+      "imageUrl": "https://images.unsplash.com/photo-1744973270485-75f92a17da1b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw2fHxlY28lMjBjYXJ8ZW58MHx8fHwxNzY3MzM3NTk4fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "eco car"
+    },
+    {
+      "id": "feature-cost-saving",
+      "description": "Icon-style image of a piggy bank with a car.",
+      "imageUrl": "https://images.unsplash.com/photo-1716208538039-fdf32e30dea1?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxjYXIlMjBzYXZpbmdzfGVufDB8fHx8MTc2NzMzNzU5OHww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "car savings"
+    }
+  ]
+}
